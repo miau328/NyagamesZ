@@ -1,0 +1,613 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★ NYA GAMES ★</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17151a;color:#f5f0f5;font-family:Arial,sans-serif}
+header{background:#252129;padding:20px;text-align:center;border-bottom:2px solid #e68ac5}
+header h1{margin:0;color:#f0a4d5;font-size:28px}
+header p{color:#bdb3bd;margin:8px 0 0}
+main{max-width:850px;margin:auto;padding:16px}
+.panel{background:#252129;border:1px solid #493b49;border-radius:12px;padding:17px;margin:14px 0}
+h2{color:#f0a4d5;margin-top:0}
+input,button,select{width:100%;padding:13px;margin:7px 0;border-radius:8px;border:1px solid #574657;font-size:15px}
+input,select{background:#17151a;color:white}
+button{background:#df83bd;color:#21151e;font-weight:bold;border:0;cursor:pointer}
+button.secondary{background:#39313d;color:white;border:1px solid #66536a}
+button.danger{background:#a94b65;color:white}
+button:disabled{opacity:.5}
+.hidden{display:none!important}
+.nav{display:flex;gap:7px;flex-wrap:wrap}
+.nav button{width:auto;flex:1;min-width:95px}
+.game{background:#302a34;border:1px solid #59475b;padding:12px;border-radius:10px;margin:12px 0}
+.game img{width:100%;max-height:220px;object-fit:cover;border-radius:8px}
+.game h3{color:#f0a4d5}
+.small{font-size:13px;color:#bdb3bd}
+#message{padding:12px;border-radius:8px;margin:10px 0;display:none;overflow-wrap:anywhere}
+#message.error{display:block;background:#542b38;color:#ffdce5}
+#message.ok{display:block;background:#244735;color:#d9ffe6}
+.profile{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tag{background:#49374b;color:#ffc4e7;padding:7px 12px;border-radius:20px;font-size:13px}
+a{color:#f0a4d5}
+footer{text-align:center;color:#887d89;padding:25px}
+hr{border:0;border-top:1px solid #493b49;margin:20px 0}
+</style>
+</head>
+<body>
+
+<header>
+<h1>★ NYA GAMES ★</h1>
+<p id="subtitle">Tu lugar para descubrir juegos</p>
+</header>
+
+<main>
+<div id="message"></div>
+
+<section id="authPanel" class="panel">
+<h2 id="authTitle">Iniciar sesión</h2>
+<input id="email" type="email" placeholder="Correo electrónico">
+<input id="password" type="password" placeholder="Contraseña">
+<input id="username" placeholder="Nombre de usuario" class="hidden">
+<button id="authButton" onclick="login()">Iniciar sesión</button>
+<button class="secondary" id="switchAuth" onclick="switchAuthMode()">Crear cuenta</button>
+<p class="small">Bienvenido a NYA GAMES.</p>
+</section>
+
+<section id="appPanel" class="hidden">
+
+<div class="panel profile">
+<div>
+<strong id="welcome">Bienvenido</strong>
+<p class="small" id="userEmail"></p>
+</div>
+<span class="tag" id="rankTag">Bronze</span>
+</div>
+
+<div class="nav">
+<button onclick="showSection('home')" id="homeNav">Inicio</button>
+<button onclick="showSection('games')" id="gamesNav">Juegos</button>
+<button onclick="showSection('publish')" id="publishButton" class="hidden">Publicar</button>
+<button onclick="showSection('settings')" id="settingsNav">Settings</button>
+<button class="secondary" onclick="logout()" id="logoutNav">Salir</button>
+</div>
+
+<section id="homeSection" class="panel">
+<h2 id="homeTitle">Bienvenido a NYA GAMES</h2>
+<p id="homeText">Descubre juegos publicados por nuestra comunidad.</p>
+<button onclick="showSection('games')">Ver juegos</button>
+</section>
+
+<section id="gamesSection" class="panel hidden">
+<h2 id="gamesTitle">Juegos</h2>
+<input id="search" placeholder="Buscar juegos..." oninput="filterGames()">
+<div id="gameList">Cargando juegos...</div>
+</section>
+
+<section id="publishSection" class="panel hidden">
+<h2 id="publishTitle">Publicar un juego</h2>
+<p class="small">Solo Founder y Admin pueden publicar.</p>
+<input id="gameName" placeholder="Nombre del juego">
+<input id="gameLink" type="url" placeholder="Enlace del juego">
+<label for="thumbnail">Miniatura desde tu galería:</label>
+<input id="thumbnail" type="file" accept="image/*">
+<button onclick="publishGame()" id="publishAction">Publicar juego</button>
+</section>
+
+<section id="settingsSection" class="panel hidden">
+<h2 id="settingsTitle">Configuración</h2>
+<p id="currentUsername"></p>
+<input id="newUsername" placeholder="Nuevo nombre de usuario">
+<button onclick="changeUsername()" id="changeNameButton">Cambiar nombre</button>
+<hr>
+<label id="languageLabel">Idioma</label>
+<select id="language" onchange="changeLanguage()">
+<option value="es">Español</option>
+<option value="en">English</option>
+</select>
+</section>
+
+</section>
+</main>
+
+<footer>★ NYA GAMES ★</footer>
+
+<script>
+const SUPABASE_URL="https://kgarafymdlfcneuymkpq.supabase.co";
+const SUPABASE_KEY="sb_publishable_QueFHjqOtwnFZaEUf_5Tng_Cmk25DfY";
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null;
+let currentProfile=null;
+let isRegister=false;
+let allGames=[];
+let language="es";
+let loading=false;
+
+function message(text,type="ok"){
+const box=document.getElementById("message");
+box.textContent=text;
+box.className=type;
+box.style.display="block";
+}
+
+function clearMessage(){
+const box=document.getElementById("message");
+box.textContent="";
+box.style.display="none";
+box.className="";
+}
+
+function switchAuthMode(){
+isRegister=!isRegister;
+
+document.getElementById("username").classList.toggle("hidden",!isRegister);
+document.getElementById("authTitle").textContent=isRegister?"Crear cuenta":"Iniciar sesión";
+document.getElementById("authButton").textContent=isRegister?"Registrarme":"Iniciar sesión";
+document.getElementById("authButton").onclick=login;
+document.getElementById("switchAuth").textContent=isRegister?"Ya tengo cuenta":"Crear cuenta";
+clearMessage();
+}
+
+async function registerProfile(username){
+const {data,error}=await db.rpc("register_profile",{
+p_username:username
+});
+
+if(error){
+throw new Error("Error al crear perfil: "+error.message);
+}
+
+const profile=Array.isArray(data)?data[0]:data;
+
+if(!profile){
+throw new Error("La función register_profile no devolvió un perfil. La cuenta existe, pero debemos revisar la función de Supabase.");
+}
+
+return profile;
+}
+
+function recoverProfile(user){
+document.getElementById("authPanel").classList.remove("hidden");
+document.getElementById("appPanel").classList.add("hidden");
+
+isRegister=false;
+
+document.getElementById("authTitle").textContent="Completar perfil";
+document.getElementById("username").classList.remove("hidden");
+document.getElementById("username").value=user.user_metadata?.username||"";
+document.getElementById("username").placeholder="Elige tu nombre de usuario";
+document.getElementById("authButton").textContent="Crear perfil";
+document.getElementById("authButton").onclick=recoverProfileAction;
+document.getElementById("switchAuth").classList.add("hidden");
+
+message("Tu cuenta existe, pero falta crear tu perfil. Elige tu nombre de usuario.","error");
+}
+
+async function recoverProfileAction(){
+if(loading)return;
+
+const username=document.getElementById("username").value.trim();
+const button=document.getElementById("authButton");
+
+if(username.length<3||username.length>20){
+message("El nombre debe tener entre 3 y 20 caracteres.","error");
+return;
+}
+
+if(!/^[a-zA-Z0-9_]+$/.test(username)){
+message("Usa solamente letras, números y guion bajo.","error");
+return;
+}
+
+loading=true;
+button.disabled=true;
+
+try{
+const profile=await registerProfile(username);
+await loadApp(profile);
+}catch(error){
+message(error.message||"No se pudo crear el perfil.","error");
+}finally{
+loading=false;
+button.disabled=false;
+}
+}
+
+async function login(){
+if(loading)return;
+
+loading=true;
+clearMessage();
+
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+const username=document.getElementById("username").value.trim();
+const button=document.getElementById("authButton");
+
+button.disabled=true;
+
+try{
+if(!email||!password){
+throw new Error("Completa tu correo y contraseña.");
+}
+
+if(isRegister){
+
+if(username.length<3||username.length>20){
+throw new Error("El nombre debe tener entre 3 y 20 caracteres.");
+}
+
+if(!/^[a-zA-Z0-9_]+$/.test(username)){
+throw new Error("Usa solamente letras, números y guion bajo en tu nombre.");
+}
+
+const {data,error}=await db.auth.signUp({
+email:email,
+password:password,
+options:{
+data:{username:username},
+emailRedirectTo:"https://miau328.github.io/NYAgameZH/"
+}
+});
+
+if(error)throw new Error("Error al crear cuenta: "+error.message);
+
+if(!data.user){
+throw new Error("Supabase no devolvió los datos de la cuenta.");
+}
+
+if(!data.session){
+message("Cuenta creada, pero falta confirmar el correo. Revisa tu configuración de confirmación de email en Supabase.","error");
+return;
+}
+
+currentUser=data.user;
+
+const profile=await registerProfile(username);
+await loadApp(profile);
+
+}else{
+
+const {data,error}=await db.auth.signInWithPassword({
+email:email,
+password:password
+});
+
+if(error){
+throw new Error("Error al iniciar sesión: "+error.message);
+}
+
+currentUser=data.user;
+await loadApp();
+}
+
+}catch(error){
+message(error.message||"Ocurrió un error desconocido.","error");
+}finally{
+loading=false;
+button.disabled=false;
+}
+}
+
+async function loadApp(profileOverride=null){
+clearMessage();
+
+const {data:{user},error:userError}=await db.auth.getUser();
+
+if(userError||!user){
+showAuth();
+message("No se pudo verificar tu sesión. Inicia sesión nuevamente.","error");
+return;
+}
+
+currentUser=user;
+
+let profileData=profileOverride;
+
+if(!profileData){
+const {data,error}=await db.rpc("get_my_profile");
+
+if(error){
+message("Error al cargar perfil: "+error.message,"error");
+return;
+}
+
+profileData=Array.isArray(data)?data[0]:data;
+}
+
+if(!profileData||!profileData.username){
+recoverProfile(user);
+return;
+}
+
+currentProfile=profileData;
+
+document.getElementById("authPanel").classList.add("hidden");
+document.getElementById("appPanel").classList.remove("hidden");
+
+document.getElementById("welcome").textContent="Hola, "+currentProfile.username;
+document.getElementById("userEmail").textContent=user.email||"";
+document.getElementById("rankTag").textContent=currentProfile.rank||"Bronze";
+document.getElementById("currentUsername").textContent="Usuario actual: "+currentProfile.username;
+
+const admin=currentProfile.rank==="Founder"||
+currentProfile.rank==="Admin"||
+currentProfile.is_admin===true;
+
+document.getElementById("publishButton").classList.toggle("hidden",!admin);
+
+document.getElementById("authButton").onclick=login;
+document.getElementById("switchAuth").classList.remove("hidden");
+
+await loadGames();
+showSection("home");
+}
+
+function showAuth(){
+document.getElementById("authPanel").classList.remove("hidden");
+document.getElementById("appPanel").classList.add("hidden");
+}
+
+function showSection(section){
+const sections=["home","games","publish","settings"];
+
+sections.forEach(name=>{
+document.getElementById(name+"Section").classList.toggle("hidden",name!==section);
+});
+
+if(section==="games")loadGames();
+}
+
+async function loadGames(){
+const list=document.getElementById("gameList");
+list.textContent="Cargando juegos...";
+
+const {data,error}=await db.from("games")
+.select("id,name,link,thumbnail_url,created_at")
+.order("created_at",{ascending:false});
+
+if(error){
+list.textContent="Error al cargar juegos: "+error.message;
+return;
+}
+
+allGames=data||[];
+renderGames(allGames);
+}
+
+function renderGames(games){
+const list=document.getElementById("gameList");
+list.replaceChildren();
+
+if(!games.length){
+list.textContent="Todavía no hay juegos publicados.";
+return;
+}
+
+games.forEach(game=>{
+const card=document.createElement("article");
+card.className="game";
+
+if(game.thumbnail_url){
+const img=document.createElement("img");
+img.src=game.thumbnail_url;
+img.alt="Miniatura de "+game.name;
+card.appendChild(img);
+}
+
+const title=document.createElement("h3");
+title.textContent=game.name||"Juego sin nombre";
+card.appendChild(title);
+
+const link=document.createElement("a");
+link.href=game.link||"#";
+link.target="_blank";
+link.rel="noopener noreferrer";
+link.textContent="Abrir juego";
+card.appendChild(link);
+
+list.appendChild(card);
+});
+}
+
+function filterGames(){
+const term=document.getElementById("search").value.toLowerCase();
+renderGames(allGames.filter(game=>(game.name||"").toLowerCase().includes(term)));
+}
+
+async function publishGame(){
+clearMessage();
+
+const rank=currentProfile?.rank;
+
+if(rank!=="Founder"&&rank!=="Admin"&&currentProfile?.is_admin!==true){
+message("No tienes permiso para publicar.","error");
+return;
+}
+
+const name=document.getElementById("gameName").value.trim();
+const link=document.getElementById("gameLink").value.trim();
+const file=document.getElementById("thumbnail").files[0];
+
+if(!name||!link){
+message("Completa el nombre y el enlace.","error");
+return;
+}
+
+try{
+const parsed=new URL(link);
+if(!["https:","http:"].includes(parsed.protocol)){
+message("El enlace no es válido.","error");
+return;
+}
+}catch(error){
+message("Escribe un enlace válido.","error");
+return;
+}
+
+let thumbnailUrl=null;
+
+if(file){
+if(!file.type.startsWith("image/")){
+message("Selecciona una imagen válida.","error");
+return;
+}
+
+const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+const filePath=currentUser.id+"/"+Date.now()+"_"+safeName;
+
+const {error:uploadError}=await db.storage
+.from("game-thumbnails")
+.upload(filePath,file,{upsert:false});
+
+if(uploadError){
+message("Error al subir miniatura: "+uploadError.message,"error");
+return;
+}
+
+const {data:urlData}=db.storage
+.from("game-thumbnails")
+.getPublicUrl(filePath);
+
+thumbnailUrl=urlData.publicUrl;
+}
+
+const {error}=await db.from("games").insert({
+name:name,
+link:link,
+thumbnail_url:thumbnailUrl
+});
+
+if(error){
+message("Error al publicar: "+error.message,"error");
+return;
+}
+
+document.getElementById("gameName").value="";
+document.getElementById("gameLink").value="";
+document.getElementById("thumbnail").value="";
+
+message("¡Juego publicado correctamente!");
+await loadGames();
+showSection("games");
+}
+
+async function changeUsername(){
+clearMessage();
+
+const username=document.getElementById("newUsername").value.trim();
+
+if(username.length<3||username.length>20){
+message("El nombre debe tener entre 3 y 20 caracteres.","error");
+return;
+}
+
+const {error}=await db.rpc("change_username",{
+p_new_username:username
+});
+
+if(error){
+message("No se pudo cambiar el nombre: "+error.message,"error");
+return;
+}
+
+document.getElementById("newUsername").value="";
+message("Nombre actualizado correctamente.");
+await loadApp();
+}
+
+async function logout(){
+await db.auth.signOut();
+currentUser=null;
+currentProfile=null;
+isRegister=false;
+
+document.getElementById("username").classList.add("hidden");
+document.getElementById("authButton").onclick=login;
+document.getElementById("switchAuth").classList.remove("hidden");
+document.getElementById("authButton").textContent="Iniciar sesión";
+document.getElementById("authTitle").textContent="Iniciar sesión";
+
+showAuth();
+clearMessage();
+}
+
+const translations={
+es:{
+subtitle:"Tu lugar para descubrir juegos",
+home:"Inicio",
+games:"Juegos",
+publish:"Publicar",
+settings:"Configuración",
+logout:"Salir",
+homeTitle:"Bienvenido a NYA GAMES",
+homeText:"Descubre juegos publicados por nuestra comunidad.",
+gamesTitle:"Juegos",
+publishTitle:"Publicar un juego",
+settingsTitle:"Configuración",
+language:"Idioma",
+changeName:"Cambiar nombre"
+},
+en:{
+subtitle:"Your place to discover games",
+home:"Home",
+games:"Games",
+publish:"Publish",
+settings:"Settings",
+logout:"Log out",
+homeTitle:"Welcome to NYA GAMES",
+homeText:"Discover games published by our community.",
+gamesTitle:"Games",
+publishTitle:"Publish a game",
+settingsTitle:"Settings",
+language:"Language",
+changeName:"Change username"
+}
+};
+
+function changeLanguage(){
+language=document.getElementById("language").value;
+const t=translations[language];
+
+document.getElementById("subtitle").textContent=t.subtitle;
+document.getElementById("homeNav").textContent=t.home;
+document.getElementById("gamesNav").textContent=t.games;
+document.getElementById("publishButton").textContent=t.publish;
+document.getElementById("settingsNav").textContent=t.settings;
+document.getElementById("logoutNav").textContent=t.logout;
+document.getElementById("homeTitle").textContent=t.homeTitle;
+document.getElementById("homeText").textContent=t.homeText;
+document.getElementById("gamesTitle").textContent=t.gamesTitle;
+document.getElementById("publishTitle").textContent=t.publishTitle;
+document.getElementById("settingsTitle").textContent=t.settingsTitle;
+document.getElementById("languageLabel").textContent=t.language;
+document.getElementById("changeNameButton").textContent=t.changeName;
+}
+
+async function start(){
+const {data:{session},error}=await db.auth.getSession();
+
+if(error){
+message("Error de sesión: "+error.message,"error");
+return;
+}
+
+if(session){
+currentUser=session.user;
+await loadApp();
+}else{
+showAuth();
+}
+}
+
+start();
+</script>
+</body>
+  </html>
+  
