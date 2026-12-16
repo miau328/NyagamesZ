@@ -1,0 +1,782 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>★ NYA GAMES ★</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#17151a;--panel:#29252d;--button:#e99bbd;--text:#fff;--accent:#f5b5d0;--border:#514653}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif;font-size:16px}
+header{text-align:center;padding:18px;background:var(--panel);border-bottom:2px solid var(--accent)}
+h1{margin:0;font-size:27px}
+nav{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:14px;background:var(--panel)}
+button{border:0;background:var(--button);color:#17151a;padding:13px 16px;border-radius:7px;font-size:15px;font-weight:bold;cursor:pointer}
+button:active{opacity:.7}
+button:disabled{opacity:.5}
+main{max-width:900px;margin:auto;padding:16px}
+section{display:none}
+section.active{display:block}
+.panel,.game{background:var(--panel);padding:18px;border:1px solid var(--border);border-radius:10px;margin-bottom:16px}
+input,select{width:100%;padding:13px;margin:7px 0 13px;border:1px solid var(--border);border-radius:7px;background:var(--bg);color:var(--text);font-size:16px}
+label{display:block;font-weight:bold;margin-top:10px}
+.game{padding:13px;margin:12px 0}
+.game img{width:100%;max-height:220px;object-fit:cover;border-radius:7px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+.danger{background:#e45b65;color:white}
+.success{background:#56b78b;color:#111}
+.hidden{display:none!important}
+a{color:var(--accent);overflow-wrap:anywhere}
+hr{border:0;border-top:1px solid var(--border);margin:18px 0}
+.message{padding:12px;margin:12px 0;border-radius:7px;background:var(--panel);border:1px solid var(--accent);white-space:pre-wrap}
+#status{margin:12px 16px}
+</style>
+</head>
+<body>
+
+<header>
+<h1>★ NYA GAMES ★</h1>
+<p>¡Descubre y comparte juegos!</p>
+</header>
+
+<nav>
+<button data-action="go" data-page="home">Inicio</button>
+<button data-action="go" data-page="games">Juegos</button>
+<button data-action="go" data-page="publish">Publicar</button>
+<button data-action="go" data-page="profile">Perfil</button>
+<button data-action="go" data-page="settings">Settings</button>
+<button data-action="go" data-page="admin" id="adminNav" class="hidden">Administración</button>
+</nav>
+
+<div id="status" class="message hidden"></div>
+
+<main>
+
+<section id="home" class="active">
+<div class="panel">
+<h2>Bienvenido a NYA GAMES</h2>
+<p>Explora los juegos publicados por la comunidad.</p>
+<button data-action="go" data-page="games">Ver juegos</button>
+</div>
+
+<div class="panel" id="authPanel">
+<h2>Iniciar sesión</h2>
+<form id="loginForm">
+<label>Correo electrónico</label>
+<input id="loginEmail" type="email" required>
+<label>Contraseña</label>
+<input id="loginPassword" type="password" required>
+<button type="submit">Entrar</button>
+</form>
+<hr>
+<h2>Crear cuenta</h2>
+<form id="registerForm">
+<label>Nombre de usuario</label>
+<input id="registerUsername" maxlength="20" required>
+<label>Correo electrónico</label>
+<input id="registerEmail" type="email" required>
+<label>Contraseña</label>
+<input id="registerPassword" type="password" minlength="6" required>
+<button type="submit">Registrarme</button>
+</form>
+<hr>
+<h3>Recuperar contraseña</h3>
+<form id="recoverForm">
+<label>Tu correo electrónico</label>
+<input id="recoverEmail" type="email" required>
+<button type="submit">Enviar recuperación</button>
+</form>
+</div>
+
+<div class="panel hidden" id="loggedPanel">
+<h2>¡Hola!</h2>
+<p id="homeUsername"></p>
+<p id="homeRank"></p>
+<button data-action="go" data-page="profile">Mi perfil</button>
+<button data-action="logout" class="danger">Cerrar sesión</button>
+</div>
+
+<div class="panel">
+<h2>Más juegos</h2>
+<p>¿Buscas más juegos? ¡Únete a nuestro Discord!</p>
+<button data-action="discord">Unirse al Discord</button>
+</div>
+</section>
+
+<section id="games">
+<div class="panel">
+<h2>Juegos publicados</h2>
+<input id="gameSearch" placeholder="Buscar juegos...">
+<button data-action="refresh-games">Actualizar juegos</button>
+<div id="gamesList"></div>
+</div>
+</section>
+
+<section id="publish">
+<div class="panel">
+<h2>Publicar un juego</h2>
+<p>Solo Founder y Admin pueden publicar juegos.</p>
+<form id="publishForm">
+<label>Nombre del juego</label>
+<input id="gameName" maxlength="60" required>
+<label>Enlace del juego</label>
+<input id="gameLink" type="url" placeholder="https://..." required>
+<label>Miniatura (opcional)</label>
+<input id="gameThumbnail" type="file" accept="image/*">
+<button type="submit">Publicar juego</button>
+</form>
+</div>
+</section>
+
+<section id="profile">
+<div class="panel">
+<h2>Mi perfil</h2>
+<div id="profileInfo">Inicia sesión para ver tu perfil.</div>
+<hr>
+<h3>Cambiar nombre de usuario</h3>
+<form id="usernameForm">
+<label>Nuevo nombre</label>
+<input id="newUsername" maxlength="20" required>
+<button type="submit">Guardar nombre</button>
+</form>
+<button data-action="logout" class="danger">Cerrar sesión</button>
+</div>
+</section>
+
+<section id="settings">
+<div class="panel">
+<h2>Settings</h2>
+<label>Color de la página</label>
+<select id="themeSelect">
+<option value="rose">Rosa / Gris</option>
+<option value="red">Rojo / Negro</option>
+<option value="blue">Azul / Blanco</option>
+<option value="purple">Morado / Negro</option>
+<option value="white">Blanco / Negro</option>
+<option value="green">Verde / Blanco</option>
+<option value="yellow">Amarillo / Blanco</option>
+<option value="orange">Naranja / Blanco</option>
+</select>
+<button data-action="save-theme">Guardar tema</button>
+<hr>
+<label>Idioma</label>
+<select id="languageSelect">
+<option value="es">Español</option>
+<option value="en">English</option>
+</select>
+<button data-action="save-language">Guardar idioma</button>
+</div>
+</section>
+
+<section id="admin">
+<div class="panel">
+<h2>Panel de administración</h2>
+<p id="adminWelcome"></p>
+<button data-action="load-users">Actualizar usuarios</button>
+<div id="usersList"></div>
+<hr>
+<h3>Eliminar juegos</h3>
+<div id="adminGamesList"></div>
+</div>
+</section>
+
+</main>
+
+<script>
+(function(){
+"use strict";
+
+const SUPABASE_URL="https://kgarafymdlfcneuymkpq.supabase.co";
+const SUPABASE_KEY="sb_publishable_QueFHjqOtwnFZaEUf_5Tng_Cmk25DfY";
+
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser=null;
+let currentProfile=null;
+let gamesCache=[];
+
+const $=id=>document.getElementById(id);
+
+const themes={
+rose:{bg:"#17151a",panel:"#29252d",button:"#e99bbd",text:"#ffffff",accent:"#f5b5d0",border:"#514653"},
+red:{bg:"#100d0d",panel:"#251719",button:"#e34250",text:"#ffffff",accent:"#ff5262",border:"#563035"},
+blue:{bg:"#eaf3ff",panel:"#ffffff",button:"#397bd8",text:"#15243a",accent:"#397bd8",border:"#b5cce9"},
+purple:{bg:"#100d17",panel:"#241a30",button:"#a66bea",text:"#ffffff",accent:"#bd8aff",border:"#49345d"},
+white:{bg:"#ffffff",panel:"#eeeeee",button:"#222222",text:"#111111",accent:"#444444",border:"#bbbbbb"},
+green:{bg:"#e9f5eb",panel:"#ffffff",button:"#3c9c61",text:"#173522",accent:"#3c9c61",border:"#b9d8c1"},
+yellow:{bg:"#fff9df",panel:"#ffffff",button:"#e5bd32",text:"#29230d",accent:"#d0a719",border:"#e6d99f"},
+orange:{bg:"#fff0e3",panel:"#ffffff",button:"#e98535",text:"#321b0b",accent:"#e98535",border:"#e9c4a4"}
+};
+
+function showMessage(message){
+$("status").textContent=message;
+$("status").classList.remove("hidden");
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function hideMessage(){
+$("status").classList.add("hidden");
+}
+
+function escapeHTML(value){
+return String(value??"").replace(/[&<>"']/g,char=>({
+"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+})[char]);
+}
+
+function setTheme(name){
+const theme=themes[name]||themes.rose;
+const root=document.documentElement;
+Object.keys(theme).forEach(key=>{
+const variable={
+bg:"--bg",panel:"--panel",button:"--button",
+text:"--text",accent:"--accent",border:"--border"
+}[key];
+root.style.setProperty(variable,theme[key]);
+});
+$("themeSelect").value=themes[name]?name:"rose";
+}
+
+function isFounder(){
+return !!currentProfile&&["Founder","Fundador"].includes(currentProfile.rank);
+}
+
+function isAdmin(){
+return !!currentProfile&&(
+["Founder","Fundador","Admin"].includes(currentProfile.rank)||
+currentProfile.is_admin===true
+);
+}
+
+function updateInterface(){
+const logged=!!currentUser;
+
+$("authPanel").classList.toggle("hidden",logged);
+$("loggedPanel").classList.toggle("hidden",!logged);
+$("adminNav").classList.toggle("hidden",!isAdmin());
+
+if(logged){
+$("homeUsername").textContent="Usuario: "+(currentProfile?.username||currentUser.email||"");
+$("homeRank").textContent="Rango: "+(currentProfile?.rank||"Usuario");
+
+$("profileInfo").innerHTML=
+"<p><b>Usuario:</b> "+escapeHTML(currentProfile?.username||"")+"</p>"+
+"<p><b>Rango:</b> "+escapeHTML(currentProfile?.rank||"Usuario")+"</p>"+
+"<p><b>Puntos:</b> "+escapeHTML(currentProfile?.points??0)+"</p>";
+
+$("adminWelcome").textContent="Sesión: "+(currentProfile?.username||"");
+}else{
+$("profileInfo").textContent="Inicia sesión para ver tu perfil.";
+}
+}
+
+async function loadProfile(){
+const {data,error}=await db.rpc("get_my_profile");
+if(error) throw error;
+
+let profile=data;
+if(Array.isArray(profile)) profile=profile[0];
+if(profile?.profile) profile=profile.profile;
+
+currentProfile=profile||null;
+
+if(currentProfile?.banned===true){
+await db.auth.signOut();
+currentUser=null;
+currentProfile=null;
+updateInterface();
+throw new Error("Tu cuenta está suspendida. Contacta con un administrador.");
+}
+
+updateInterface();
+}
+
+async function refreshSession(){
+const {data,error}=await db.auth.getSession();
+if(error) throw error;
+
+currentUser=data.session?.user||null;
+
+if(currentUser){
+try{
+await loadProfile();
+}catch(error){
+currentProfile=null;
+updateInterface();
+showMessage(error.message||"No se pudo cargar tu perfil.");
+}
+}else{
+currentProfile=null;
+updateInterface();
+}
+}
+
+function go(page){
+const allowed=["home","games","publish","profile","settings","admin"];
+
+if(!allowed.includes(page)) return;
+
+if(page==="admin"&&!isAdmin()){
+showMessage("No tienes permiso para entrar aquí.");
+return;
+}
+
+if(page==="publish"&&!isAdmin()){
+showMessage("Solo Founder y Admin pueden publicar juegos.");
+return;
+}
+
+document.querySelectorAll("main section").forEach(section=>{
+section.classList.remove("active");
+});
+
+$(page).classList.add("active");
+hideMessage();
+
+if(page==="games") loadGames();
+if(page==="admin"){
+loadUsers();
+loadAdminGames();
+}
+}
+
+async function register(event){
+event.preventDefault();
+
+const username=$("registerUsername").value.trim();
+const email=$("registerEmail").value.trim();
+const password=$("registerPassword").value;
+
+if(username.length<3){
+showMessage("El nombre debe tener al menos 3 caracteres.");
+return;
+}
+
+showMessage("Creando cuenta...");
+
+const {data,error}=await db.auth.signUp({email,password});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+if(data.session){
+const result=await db.rpc("register_profile",{p_username:username});
+
+if(result.error){
+showMessage("Cuenta creada, pero hubo un problema creando el perfil: "+result.error.message);
+return;
+}
+
+currentUser=data.user;
+await loadProfile();
+showMessage("¡Cuenta creada correctamente!");
+go("profile");
+}else{
+showMessage("Cuenta creada. Revisa tu correo si Supabase solicita confirmación.");
+}
+
+$("registerForm").reset();
+}
+
+async function login(event){
+event.preventDefault();
+
+showMessage("Iniciando sesión...");
+
+const {data,error}=await db.auth.signInWithPassword({
+email:$("loginEmail").value.trim(),
+password:$("loginPassword").value
+});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+currentUser=data.user;
+
+try{
+await loadProfile();
+showMessage("¡Bienvenido a NYA GAMES!");
+go("home");
+$("loginForm").reset();
+}catch(error){
+showMessage(error.message||"No se pudo cargar el perfil.");
+}
+}
+
+async function recover(event){
+event.preventDefault();
+
+const email=$("recoverEmail").value.trim();
+
+const {error}=await db.auth.resetPasswordForEmail(email,{
+redirectTo:window.location.href
+});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+showMessage("Si el correo está registrado, recibirás instrucciones para recuperar tu contraseña.");
+$("recoverForm").reset();
+}
+
+async function logout(){
+const {error}=await db.auth.signOut();
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+currentUser=null;
+currentProfile=null;
+updateInterface();
+showMessage("Sesión cerrada.");
+go("home");
+}
+
+async function loadGames(){
+$("gamesList").innerHTML="<p>Cargando juegos...</p>";
+
+const {data,error}=await db.from("games")
+.select("id,name,link,thumbnail_url,created_at")
+.order("created_at",{ascending:false});
+
+if(error){
+$("gamesList").textContent="Error cargando juegos: "+error.message;
+return;
+}
+
+gamesCache=data||[];
+renderGames();
+}
+
+function renderGames(){
+const search=$("gameSearch").value.trim().toLowerCase();
+
+const filtered=gamesCache.filter(game=>
+String(game.name||"").toLowerCase().includes(search)
+);
+
+if(!filtered.length){
+$("gamesList").innerHTML="<p>No hay juegos para mostrar.</p>";
+return;
+}
+
+$("gamesList").innerHTML=filtered.map(game=>{
+const image=game.thumbnail_url?
+'<img src="'+escapeHTML(game.thumbnail_url)+'" alt="Miniatura del juego">':"";
+
+const deleteButton=isAdmin()?
+'<button class="danger" data-action="delete-game" data-id="'+escapeHTML(game.id)+'">Eliminar</button>':"";
+
+return '<div class="game">'+image+
+'<h3>'+escapeHTML(game.name)+'</h3>'+
+'<div class="row">'+
+'<button data-action="open-game" data-link="'+escapeHTML(game.link)+'">Jugar</button>'+
+deleteButton+
+'</div></div>';
+}).join("");
+}
+
+async function publishGame(event){
+event.preventDefault();
+
+if(!isAdmin()){
+showMessage("No tienes permiso para publicar juegos.");
+return;
+}
+
+const name=$("gameName").value.trim();
+const link=$("gameLink").value.trim();
+const file=$("gameThumbnail").files[0];
+
+if(!name||!link){
+showMessage("Completa el nombre y el enlace.");
+return;
+}
+
+try{
+const url=new URL(link);
+if(!["http:","https:"].includes(url.protocol)) throw new Error();
+}catch{
+showMessage("El enlace del juego no es válido.");
+return;
+}
+
+showMessage("Publicando juego...");
+
+let thumbnailUrl=null;
+
+if(file){
+if(!file.type.startsWith("image/")){
+showMessage("El archivo debe ser una imagen.");
+return;
+}
+
+if(file.size>5*1024*1024){
+showMessage("La imagen debe pesar menos de 5 MB.");
+return;
+}
+
+const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+const path=Date.now()+"_"+safeName;
+
+const {error:uploadError}=await db.storage
+.from("game-thumbnails")
+.upload(path,file,{upsert:false});
+
+if(uploadError){
+showMessage("No se pudo subir la miniatura: "+uploadError.message);
+return;
+}
+
+const {data:urlData}=db.storage.from("game-thumbnails").getPublicUrl(path);
+thumbnailUrl=urlData.publicUrl;
+}
+
+const {error}=await db.rpc("publish_game",{
+p_name:name,
+p_link:link,
+p_thumbnail_url:thumbnailUrl
+});
+
+if(error){
+showMessage("No se pudo publicar: "+error.message);
+return;
+}
+
+$("publishForm").reset();
+showMessage("¡Juego publicado correctamente!");
+await loadGames();
+go("games");
+}
+
+async function changeUsername(event){
+event.preventDefault();
+
+if(!currentUser){
+showMessage("Inicia sesión primero.");
+return;
+}
+
+const newName=$("newUsername").value.trim();
+
+if(newName.length<3){
+showMessage("El nombre debe tener al menos 3 caracteres.");
+return;
+}
+
+const {error}=await db.rpc("change_username",{p_new_username:newName});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+await loadProfile();
+$("usernameForm").reset();
+showMessage("Nombre de usuario actualizado.");
+}
+
+async function loadUsers(){
+if(!isAdmin()){
+showMessage("No tienes permiso.");
+return;
+}
+
+$("usersList").innerHTML="<p>Cargando usuarios...</p>";
+
+const {data,error}=await db.rpc("admin_list_users");
+
+if(error){
+$("usersList").textContent="Error: "+error.message;
+return;
+}
+
+let users=data;
+
+if(typeof users==="string"){
+try{users=JSON.parse(users)}catch{users=[]}
+}
+
+if(!Array.isArray(users)) users=[];
+
+if(!users.length){
+$("usersList").innerHTML="<p>No hay usuarios.</p>";
+return;
+}
+
+$("usersList").innerHTML=users.map(user=>{
+const username=escapeHTML(user.username);
+const rank=escapeHTML(user.rank||"Usuario");
+const banned=user.banned===true;
+const isSelf=user.id===currentProfile?.id;
+
+const canManage=!isSelf&&(
+isFounder()||
+!["Founder","Fundador","Admin"].includes(user.rank)
+);
+
+let controls="";
+
+if(canManage){
+controls='<button data-action="ban-user" data-name="'+username+'" data-ban="'+(!banned)+'" class="'+(banned?"success":"danger")+'">'+(banned?"Desbanear":"Banear")+'</button>';
+
+if(isFounder()){
+const makeAdmin=user.rank!=="Admin";
+
+controls+='<button data-action="set-admin" data-name="'+username+'" data-admin="'+makeAdmin+'">'+(makeAdmin?"Hacer Admin":"Quitar Admin")+'</button>';
+}
+}
+
+return '<div class="game"><b>'+username+'</b>'+
+'<p>Rango: '+rank+'</p>'+
+'<p>Estado: '+(banned?"Baneado":"Activo")+'</p>'+
+'<div class="row">'+controls+'</div></div>';
+}).join("");
+}
+
+async function banUser(username,banned){
+if(!isAdmin()){
+showMessage("No tienes permiso.");
+return;
+}
+
+const {error}=await db.rpc("admin_set_ban",{
+p_username:username,
+p_banned:banned
+});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+showMessage(banned?"Usuario baneado.":"Usuario desbaneado.");
+await loadUsers();
+}
+
+async function setAdmin(username,makeAdmin){
+if(!isFounder()){
+showMessage("Solo Founder puede cambiar administradores.");
+return;
+}
+
+const {error}=await db.rpc("founder_set_admin",{
+p_username:username,
+p_make_admin:makeAdmin
+});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+showMessage(makeAdmin?"Usuario ascendido a Admin.":"Rango Admin retirado.");
+await loadUsers();
+}
+
+async function loadAdminGames(){
+if(!isAdmin()) return;
+
+$("adminGamesList").innerHTML="<p>Cargando...</p>";
+
+const {data,error}=await db.from("games")
+.select("id,name")
+.order("created_at",{ascending:false});
+
+if(error){
+$("adminGamesList").textContent=error.message;
+return;
+}
+
+if(!data?.length){
+$("adminGamesList").innerHTML="<p>No hay juegos.</p>";
+return;
+}
+
+$("adminGamesList").innerHTML=data.map(game=>
+'<div class="game"><b>'+escapeHTML(game.name)+'</b>'+
+'<button class="danger" data-action="delete-game" data-id="'+escapeHTML(game.id)+'">Eliminar juego</button></div>'
+).join("");
+}
+
+async function deleteGame(id){
+if(!isAdmin()){
+showMessage("No tienes permiso.");
+return;
+}
+
+if(!confirm("¿Seguro que quieres eliminar este juego?")) return;
+
+const {error}=await db.rpc("admin_delete_game",{p_game_id:id});
+
+if(error){
+showMessage(error.message);
+return;
+}
+
+showMessage("Juego eliminado.");
+await loadGames();
+await loadAdminGames();
+}
+
+document.addEventListener("click",async function(event){
+const button=event.target.closest("[data-action]");
+if(!button) return;
+
+const action=button.dataset.action;
+
+try{
+if(action==="go") go(button.dataset.page);
+else if(action==="logout") await logout();
+else if(action==="refresh-games") await loadGames();
+else if(action==="load-users") await loadUsers();
+
+else if(action==="save-theme"){
+localStorage.setItem("nya_theme",$("themeSelect").value);
+setTheme($("themeSelect").value);
+showMessage("Tema guardado.");
+}
+
+else if(action==="save-language"){
+localStorage.setItem("nya_language",$("languageSelect").value);
+showMessage("Idioma guardado.");
+}
+
+else if(action==="discord"){
+window.open("https://discord.gg/w6Mh6yPAg","_blank");
+}
+
+else if(action==="open-game"){
+const url=new URL(button.dataset.link);
+
+if(!["http:","https:"].includes(url.protocol)) throw new Error("Enlace no válido.");
+
+window.open(url.href,"_blank");
+}
+
+else if(action==="delete-game") await deleteGame(button.dataset.id);
+else if(action==="ban-user") await banUser(button.dataset.name,button.dataset.ban==="true");
+else if(action==="set-admin") await setAdmin(button.dataset.name,button.dataset.admin==="true");
+
+}catch(error){
+showMessage(error.message||"Ocurrió un error.");
+}
+});
+
+$("loginForm").addEventListener("submit",event=>{
+login(event).catch(error=>showMessage(error.message));
+});
+
+$("registerForm").addEventListener("submit",event=>{
+register(event).catch(er
